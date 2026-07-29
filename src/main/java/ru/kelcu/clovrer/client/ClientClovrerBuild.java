@@ -57,6 +57,7 @@ public class ClientClovrerBuild implements ClientModInitializer {
     }
 
     public static void randomizeHotbarSlot(LocalPlayer player) {
+        if(!isRandomizeBlocks) return;
         if(blockedSlot.contains(player.getInventory().getSelectedSlot())) return;
         ArrayList<Integer> slots = new ArrayList<>();
         for (int i = 0; i < 9; i++) {
