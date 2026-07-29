@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "clovrer_build",
+  "version": "${version}",
+  "name": "Clovrer > Build",
+  "description": "Мод сборка утилит для клиента и не клиента lol",
+  "authors": [
+    "Kel Cleverov"
+  ],
+  "contact": {},
+  "license": "All-Rights-Reserved",
+  "icon": "assets/clovrer/icon.png",
+  "environment": "*",
+  "accessWidener": "clovrer.accesswidener",
+  "entrypoints": {
+    "client": [
+      "ru.kelcu.clovrer.client.ClientClovrerBuild"
+    ],
+    "server": [
+      "ru.kelcu.clovrer.ClovrerBuild"
+    ]
+  },
+  "mixins": [
+    "clovrer.mixin.json",
+    "clovrer.client.mixin.json"
+  ],
+  "depends": {
+    "fabricloader": "*",
+    "alinlib": "*",
+    "minecraft": [">=26.2"]
+  }
+}

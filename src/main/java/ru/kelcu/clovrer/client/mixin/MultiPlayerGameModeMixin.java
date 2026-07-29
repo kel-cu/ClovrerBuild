@@ -1,0 +1,22 @@
+package ru.kelcu.clovrer.client.mixin;
+
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.phys.BlockHitResult;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import ru.kelcu.clovrer.client.ClientClovrerBuild;
+
+@Mixin(MultiPlayerGameMode.class)
+public class MultiPlayerGameModeMixin {
+    @Inject(method = "useItemOn", at=@At("RETURN"))
+    public void useItemOn(LocalPlayer player, InteractionHand hand, BlockHitResult blockHit, CallbackInfoReturnable<InteractionResult> cir){
+        if(cir.getReturnValue() == InteractionResult.SUCCESS){
+            ClientClovrerBuild.randomizeHotbarSlot(player);
+        }
+    }
+}
