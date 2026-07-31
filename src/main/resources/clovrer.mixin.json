@@ -1,9 +1,10 @@
 {
   "required": true,
   "minVersion": "0.8",
-  "package": "ru.kelcu.clovrer.mixin",
+  "package": "ru.kelcu.clovrer.server.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "CommandsMixin",
     "MinecraftServerMixin",
     "NetherPortalBlockMixin",
     "PlayerListMixin",

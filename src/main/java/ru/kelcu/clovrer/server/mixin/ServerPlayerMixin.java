@@ -1,4 +1,4 @@
-package ru.kelcu.clovrer.mixin;
+package ru.kelcu.clovrer.server.mixin;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;

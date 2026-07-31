@@ -1,4 +1,4 @@
-package ru.kelcu.clovrer.mixin;
+package ru.kelcu.clovrer.server.mixin;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;

@@ -1,4 +1,4 @@
-package ru.kelcu.clovrer.mixin;
+package ru.kelcu.clovrer.server.mixin;
 
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.chat.Component;

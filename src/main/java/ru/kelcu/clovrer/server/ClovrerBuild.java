@@ -1,17 +1,24 @@
-package ru.kelcu.clovrer;
+package ru.kelcu.clovrer.server;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import net.fabricmc.api.DedicatedServerModInitializer;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.commands.OpCommand;
+import net.minecraft.server.commands.TeleportCommand;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
-import net.minecraft.world.level.block.NetherPortalBlock;
-import net.minecraft.world.phys.Vec3;
-import ru.kelcu.clovrer.command.ClovrerCommand;
+import ru.kelcu.clovrer.common.packets.WaypointPayload;
+import ru.kelcu.clovrer.server.command.ClovrerCommand;
 import ru.kelcu.clovrer.utils.TextFormatter;
+import ru.kelcuprum.alinlib.config.Config;
 
 import java.util.HashMap;
 import java.util.UUID;
@@ -20,11 +27,19 @@ import static ru.kelcu.clovrer.utils.TextFormatter.interpolate;
 
 public class ClovrerBuild implements DedicatedServerModInitializer {
     public static MinecraftServer server;
+    public static Config config = new Config("./config/clovrer.server.json");
     @Override
     public void onInitializeServer() {
         ServerTickEvents.START_SERVER_TICK.register(TextFormatter::onTick);
         ServerLifecycleEvents.SERVER_STARTING.register((s) -> {
             server = s;
+        });
+        ServerPlayerEvents.JOIN.register((p) -> {
+            JsonArray j = config.getJsonArray("waypoints").getAsJsonArray();
+            for(JsonElement je : j){
+                JsonObject jo = (JsonObject) je;
+                ServerPlayNetworking.send(p, new WaypointPayload(jo.toString()));
+            }
         });
         ServerTickEvents.START_LEVEL_TICK.register(this::showAttacks);
         ClovrerCommand.buildCommand();
@@ -57,4 +72,17 @@ public class ClovrerBuild implements DedicatedServerModInitializer {
             }
         }
     }
+
+    public static String[] getWaypointsName(){
+        JsonArray ja = config.getJsonArray("waypoints", new JsonArray());
+        String[] names = new String[ja.size()];
+        int i = 0;
+        for(JsonElement je : ja){
+            JsonObject j = (JsonObject) je;
+            names[i] = j.get("name").getAsString();
+            i++;
+        }
+        return names;
+    }
+
 }

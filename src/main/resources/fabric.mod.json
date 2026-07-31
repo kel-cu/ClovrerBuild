@@ -13,11 +13,14 @@
   "environment": "*",
   "accessWidener": "clovrer.accesswidener",
   "entrypoints": {
+    "main": [
+      "ru.kelcu.clovrer.common.CommonClovrerBuild"
+    ],
     "client": [
       "ru.kelcu.clovrer.client.ClientClovrerBuild"
     ],
     "server": [
-      "ru.kelcu.clovrer.ClovrerBuild"
+      "ru.kelcu.clovrer.server.ClovrerBuild"
     ]
   },
   "mixins": [

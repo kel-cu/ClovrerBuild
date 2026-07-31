@@ -1,33 +1,32 @@
-package ru.kelcu.clovrer.command;
+package ru.kelcu.clovrer.server.command;
 
 import com.google.common.collect.LinkedHashMultimap;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.authlib.GameProfile;
-import com.mojang.authlib.GameProfileRepository;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
-import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
-import net.minecraft.commands.CommandBuildContext;
-import net.minecraft.commands.CommandSource;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
-import net.minecraft.commands.arguments.DimensionArgument;
-import net.minecraft.commands.arguments.GameProfileArgument;
-import net.minecraft.commands.arguments.TemplateRotationArgument;
+import net.minecraft.commands.arguments.*;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import net.minecraft.commands.synchronization.SuggestionProviders;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.NameAndId;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -35,10 +34,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.item.component.ResolvableProfile;
-import net.minecraft.world.level.block.EndPortalBlock;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
-import ru.kelcu.clovrer.ClovrerBuild;
+import ru.kelcu.clovrer.common.components.UserWaypoint;
+import ru.kelcu.clovrer.common.packets.WaypointPayload;
+import ru.kelcu.clovrer.server.ClovrerBuild;
 import ru.kelcuprum.alinlib.WebAPI;
 import ru.kelcuprum.alinlib.utils.GsonHelper;
 
@@ -50,9 +50,9 @@ import java.util.UUID;
 
 import static com.mojang.brigadier.arguments.DoubleArgumentType.getDouble;
 import static com.mojang.brigadier.arguments.IntegerArgumentType.getInteger;
-import static com.mojang.brigadier.arguments.StringArgumentType.getString;
-import static com.mojang.brigadier.arguments.StringArgumentType.greedyString;
+import static com.mojang.brigadier.arguments.StringArgumentType.*;
 import static net.minecraft.commands.Commands.*;
+import static net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos;
 import static net.minecraft.commands.arguments.coordinates.BlockPosArgument.getBlockPos;
 
 public class ClovrerCommand {
@@ -162,6 +162,42 @@ public class ClovrerCommand {
                         }
                         return 0;
                     })))
+                    .then(literal("waypoint")
+                            .then(literal("create").then(argument("name", StringArgumentType.string()).then(argument("position", BlockPosArgument.blockPos())
+                                    .then(argument("color", HexColorArgument.hexColor()).executes((c) -> {
+                                createWaypoint(c, getString(c, "name"), getBlockPos(c, "position"), HexColorArgument.getHexColor(c, "color"));
+                                // with color
+                                return 0;
+                            }))
+                                    .executes((c) -> {
+                                // without color
+                                createWaypoint(c, getString(c, "name"), getBlockPos(c, "position"), 0xFFFFFFFF);
+                                return 0;
+                            }))))
+                            .then(literal("teleport").then(argument("name", string()).suggests(new WaypointSuggestionProvider()).executes((c) -> {
+                                UserWaypoint userWaypoint = WaypointsArgumentType.getUserWaypoint(c, "name");
+                                if(userWaypoint != null && c.getSource().isPlayer()){
+                                    c.getSource().getPlayer().teleportTo(userWaypoint.pos.getX(), userWaypoint.pos.getY(), userWaypoint.pos.getZ());
+                                }
+                                return 0;
+                            })))
+                            .then(literal("share").then(argument("player", EntityArgument.player()).then(argument("pos", blockPos()).executes((c) -> {
+                                if(c.getSource().isPlayer()) {
+                                    try {
+                                        ServerPlayer player = EntityArgument.getPlayer(c, "player");
+                                        BlockPos blockPos = getBlockPos(c, "pos");
+                                        UserWaypoint waypoint = new UserWaypoint("", blockPos, ARGB.color(toVec3(blockPos)), true);
+                                        ServerPlayNetworking.send(player, new WaypointPayload(waypoint.toJSON().toString()));
+                                        player.sendSystemMessage(Component.empty().append(String.format("Игрок %s поделился местом положения\n- %s %s %s", c.getSource().getPlayer().getDisplayName().getString(), blockPos.getX(), blockPos.getY(), blockPos.getZ()))
+                                                .append(Component.literal("\n[Телепортироваться] ").withStyle(Style.EMPTY.withColor(0xFF00FF00).withClickEvent(new ClickEvent.RunCommand(String.format("/tp %s %s %s %s", player.getPlainTextName(), blockPos.getX(), blockPos.getY(), blockPos.getZ())))))
+//                                                .append(Component.literal("[Убрать точку]").withStyle(Style.EMPTY.withColor(0xFFFF0000).withClickEvent(new ClickEvent.RunCommand(String.format("/cclovrer waypoint remove %s %s %s", blockPos.getX(), blockPos.getY(), blockPos.getZ())))))
+                                        );
+                                    } catch (Exception ex){
+                                        ex.printStackTrace();
+                                    }
+                                }
+                                return 0;
+                            })))))
                     .then(literal("box").then(argument("first", BlockPosArgument.blockPos()).then(argument("last", BlockPosArgument.blockPos()).executes((c) -> {
                         if(c.getSource().isPlayer()) {
                             try {
@@ -211,6 +247,22 @@ public class ClovrerCommand {
                     }))
             );
         });
+    }
+    public static void createWaypoint(CommandContext<CommandSourceStack> c, String name, BlockPos pos, int color){
+        UserWaypoint waypoint = new UserWaypoint(name, pos, color, false);
+        JsonObject j = waypoint.toJSON();
+        JsonArray jsonArray = ClovrerBuild.config.getJsonArray("waypoints", new JsonArray());
+        for(JsonElement je : jsonArray) {
+           JsonObject jo = (JsonObject) je;
+           if(jo.get("name").getAsString().equals(j.get("name").getAsString())){
+               c.getSource().sendFailure(Component.literal(String.format("Точка %s уже существует!", name)));
+               return;
+           }
+        }
+        jsonArray.add(j);
+        ClovrerBuild.config.setJsonArray("waypoints", jsonArray);
+        for(ServerPlayer player : c.getSource().getServer().getPlayerList().getPlayers()) ServerPlayNetworking.send(player, new WaypointPayload(j.toString()));
+        c.getSource().sendSystemMessage(Component.literal(String.format("Точка %s была создана и сохранена!", name)));
     }
     public static void sendCuboidParticles(BlockPos pos1, BlockPos pos2, int color, ServerPlayer player){
         double x1 = pos1.getX();
@@ -296,7 +348,9 @@ public class ClovrerCommand {
         return gameProfile;
     }
 
-
+    public static Vec3 toVec3(BlockPos b){
+        return new Vec3(b.getX(), b.getY(), b.getZ());
+    }
 
     public static UUID monitorUUID = UUID.randomUUID();
     public static GameProfile getMonitorGameProfile(){
